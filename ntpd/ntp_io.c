@@ -3635,6 +3635,21 @@ read_network_packet(
             		SCOPE_VAR(&rb->recv_srcadr) = 0;
         	}
         	else {
+			/*
+			 * SW-336912: on an interface in a VRF, Linux gives the VRF
+			 * device as the scope of a link-local source. A socket bound
+			 * to a link-local address receives only from its own link,
+			 * so take its scope, or findpeer() misses the peer.
+			 */
+			if (   IN6_IS_ADDR_LINKLOCAL(PSOCK_ADDR6(&rb->recv_srcadr))
+			    && IN6_IS_ADDR_LINKLOCAL(PSOCK_ADDR6(&itf->sin))
+			    && SCOPE_VAR(&itf->sin) != 0
+			    && SCOPE_VAR(&rb->recv_srcadr) != SCOPE_VAR(&itf->sin)) {
+				DPRINTF(2, ("link-local source scope %u -> %u\n",
+					SCOPE_VAR(&rb->recv_srcadr),
+					SCOPE_VAR(&itf->sin)));
+				SCOPE_VAR(&rb->recv_srcadr) = SCOPE_VAR(&itf->sin);
+			}
             		DPRINTF(2, ("processing that packet\n"));
         	}
 	}
